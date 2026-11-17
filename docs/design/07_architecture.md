@@ -1,5 +1,5 @@
 # 07. システムアーキテクチャ
-- プロジェクト：Agent-Team-Open ／ 版数：v1.8（2026-10-26） ／ インプット：[04_functional_spec](04_functional_spec/README.md)、[05_non_functional](05_non_functional.md)
+- プロジェクト：Agent-Team-Open ／ 版数：v1.9（2026-11-17） ／ インプット：[04_functional_spec](04_functional_spec/README.md)、[05_non_functional](05_non_functional.md)
 
 > **3行で**
 > 1. 1台の Linux ホスト（家に置くセットアップ済みのラズパイ「キット」も同じ）の上で、Docker Compose で 7 種類のコンテナを動かす：Tailscale・本体・box-manager・Docker の中継・egress・box-browser・box-shell（この2つの組が VM。持ち主に 1 台。止めても残るホームのボリュームつき）。キットではもう 1 つ、任意のサービスとして Home Assistant を入れる（v1.7）。
@@ -11,6 +11,29 @@
 レベル1・2の配置は既存ローカル構成を継承し、新しいサービスは増やさない。同期実行は同時1、検証はcheckpointでyieldし、32ノード・資源上限でラズパイを対象にする（NFR-099・100）。
 IRからの操作も既存Kernel・Intent・コネクタを経由する。Validatorは外部書込クライアントを持たない。候補生成LLMはIR候補のみ返し、検証oracle・採用状態を書けない。
 選定理由と代替案：[ADR-085](adr/ADR-085-learning-ir.md)・[ADR-086](adr/ADR-086-learning-activation.md)・[ADR-087](adr/ADR-087-learning-holes.md)。
+
+## 組織向け（v1.9）
+`organization` のときだけの構成。`household` の図（下）は変えない。本体は同じ 1 プロセスで、組織向けの部品は 1 か所（おすすめ `apps/makase/src/org/`）にまとめる（[ADR-088](adr/ADR-088-deployment-profile.md)）。
+
+```mermaid
+flowchart LR
+ U[店主・店長・スタッフ・監査のスマホやPC] -->|Tailscale等。招待リンク＋パスキーか OIDC| M
+ subgraph HOST["本体の置き場（1 組織 1 つ。推奨：導入先が契約するクラウドの VM）"]
+  M[Makase 本体<br/>Kernel・gateway・監査・承認の経路] --> V[VM（許可されたメンバーだけ）]
+  M --> N[窓口 net・台帳]
+ end
+ N -->|推奨 1| A["(A) ベンダーの API"]
+ N -->|推奨 2| B["(B) 管理されたクラウド環境<br/>Bedrock・Vertex AI など"]
+ N -->|必要な導入先だけ| C["(C) オンプレの推論サーバー"]
+ M -.->|要る導入先だけ| I[社内の IdP・監査の出力先・秘密の置き場]
+ M -->|gateway。確認つき| X[外部連携の候補<br/>POS・予約サイト・会計ソフト・カレンダー]
+```
+見てほしいところ：本体はどの接続先を選んでも同じ。推論に出るデータ（プロンプト・画面のスクショなど）は選んだ 1 つの接続先にだけ流れ、台帳に残る。`closed` では (C) だけ（[ADR-094](adr/ADR-094-inference-endpoint-profile.md)）。
+
+- 置き場所：推奨はクラウドの VM（段 2 の延長）。社内サーバー・店内のラズパイのキットは必要な導入先向け（D-422、[ADR-091](adr/ADR-091-single-org-instance-vm.md)）。Kubernetes は入れない（D-413）
+- 信頼の境界：メンバーどうし（BR-19・NFR-103）、本体と接続先 A・B（外に出る）、本体と IdP。(B) のデータの置き場・リージョン・学習に使われない契約は導入先ごとに確かめる（断定しない）
+- 身元・承認・監査の継ぎ目：[ADR-089](adr/ADR-089-org-identity-roles.md)・[ADR-090](adr/ADR-090-approval-route.md)・[ADR-093](adr/ADR-093-store-unit-light-identity.md)。box-manager は複数の VM の組を扱う（実装手順書ステップ 10）
+- 流れるデータの量・費用・速さは実測前
 
 ## 🧭 判断してほしいこと
 | # | 種類 | 論点 | 選択肢 | おすすめ（理由） | 決まらないと止まるもの |
@@ -231,6 +254,7 @@ Chromium のサンドボックス：
 |---|---|
 | 開発 | 開発者の WSL2 で同じ Compose（本体だけ `pnpm dev` に差し替える上書きファイルを用意） |
 | 本番 | 持ち主のホスト1台ごと。ホストどうしは独立（D-130） |
+| 本番（v1.9：`organization`） | 1 組織 1 台。推奨は導入先が契約するクラウドの VM（amd64）。必要な導入先では社内サーバーか店内のラズパイのキット（[運用](11_operations.md#組織向けorganizationの置き方v19)） |
 
 ホストごとの下ごしらえ（手順書に書く）：
 | ホスト | Linux | Docker |
@@ -258,7 +282,8 @@ webhook を使うときは、tailnet の ACL で `makase` に `funnel` の属性
 - box-manager ↔ VM：世代ごとに独立な `BROWSER_TOKEN` と `SHELL_TOKEN` を生成。前者はbox-browserのbox-agent/VNCとmanagerだけ、後者はbox-shellのshell-agentとmanagerだけに渡す。相互利用・旧世代は拒否。環境変数削除は境界とみなさず、シェルから初期環境が読めてもブラウザ資格は存在しない（IMP-001）
 - box-manager ↔ egress：記録を毎分取りに行く（ctl の道。egress から本体へは戻らない：D-359）
 - VM ↔ egress：送り元のコンテナのアドレスで分ける。box-manager が世代を起こすとき、2 つのコンテナのアドレスを egress に伝える。知らない送り元は断る
-- 認可：持ち主1人なのでロールは持たない。エージェントの道具の範囲は役（メイン・振り分け先）で分ける（[04 権限マトリクス](04_functional_spec/README.md#権限マトリクス)）
+- 認可（v1.9：`organization`）：ロール 4 つと店舗の単位で分ける。身元は OIDC か、招待リンクとパスキー（[04 org](04_functional_spec/org.md)）
+- 認可：持ち主1人なのでロールは持たない（v1.9：`household` の決まり）。エージェントの道具の範囲は役（メイン・振り分け先）で分ける（[04 権限マトリクス](04_functional_spec/README.md#権限マトリクス)）
 
 ### 外部連携
 | 相手 | 使い方 | 通る道 |
@@ -315,4 +340,5 @@ webhook を使うときは、tailnet の ACL で `makase` に `funnel` の属性
 - 上の ADR、D-122、D-123、D-132、D-136〜D-138、D-161、D-164、D-171、D-172、D-178、D-182、D-200、D-202、D-205、D-208、D-209、D-214〜D-217、D-225、D-226、D-231、D-241、D-244、D-265、D-267、D-294、D-295、D-299、D-300、D-305、D-306、D-309
 - v1.4：D-315（LLM の接続先は Anthropic 直だけ）（v1.6：D-352 で置き換え）、D-319（box-manager は掃除のために起こさない。ホームの測りは残す）、D-321（Chromium のキャッシュの置き場は実装で決める）、D-323（要約はターンの開始時の 1 経路）、D-324（ターン途中の差し込みなし）、D-325（記憶は 2 層）、D-326（VM は `box-browser` と `box-shell` の 2 コンテナの組。egress は送り元のコンテナで分ける。ADR-068）、D-327（本体の再起動では新しい世代で起こし直す）
 - v1.6：D-340〜D-370（閉域・社内への到達・台帳 D-340〜346・358〜360・365〜368、判定の確かめ D-347〜351・369、役割ごとの LLM D-352〜357・361〜364、オートレビューの優先度 D-370）
+- v1.9：D-409〜D-413・D-420〜D-422（置き方のプロファイル・1 組織 1 インスタンス・推論の接続先・置き場所の推奨。ADR-088〜094）
 - v1.7：D-371〜D-384（家の人に広げる・キット D-371・372、保管庫 D-373・374、家計簿と画像の添付 D-375・376、Home Assistant と機器の区分 D-377・378、判断モデルとラズパイの 4B の排他 D-379・380、言葉 D-381、OSS 方針 D-382、ADR-075 不採用 D-383、API キー D-384。ADR-079〜083）

@@ -64,6 +64,7 @@ flowchart LR
 - `web_search` は接続先のサーバー側の Web 検索ツール（Anthropic・OpenAI にある）を使う。サーバー側の道具がない接続先（OpenAI 互換・`closed`）では出さない（FR-087）。`web_fetch` は本体の実装で、egress と同じアドレスの判定をかけ、外向きは台帳に残る（FR-103。D-164）。`closed` では `network.allow_hosts` の先しか取れない。どちらの結果も汚染する
 
 ### FR-073：持ち主の確かめ
+v1.9：下は `household` の決まり。`organization` では確かめを 1 つの関数に閉じ、メンバーとロールを返す（[継ぎ目](org.md#既存-fr-との継ぎ目)）。中身は変えていない。
 - 入力：`/api/v1/*` のすべてのリクエスト
 - 処理：
  1. 画面向けの待ち受けは front ネットワークの口だけ。そこに届くのは Tailscale のコンテナだけ（[07](../07_architecture.md#レベル2コンテナ図)）。ほかのコンテナとは同じ口を共有しない

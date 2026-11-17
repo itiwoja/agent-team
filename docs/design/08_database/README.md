@@ -1,5 +1,5 @@
 # 08. DB設計
-- プロジェクト：Agent-Team-Open ／ 版数：v1.8（2026-10-26） ／ インプット：[04_functional_spec](../04_functional_spec/README.md)、`apps/worker/src/db/schema.ts`
+- プロジェクト：Agent-Team-Open ／ 版数：v1.9（2026-11-17） ／ インプット：[04_functional_spec](../04_functional_spec/README.md)、`apps/worker/src/db/schema.ts`
 
 > **3行で**
 > 1. DB は本体の SQLite のファイル1つ（`/data/makase.db`）。Cloudflare 版の WorkspaceDO のスキーマ（`schema.ts`）を使い、v0.6 の表（TBL-031〜040）を引き継ぎ、常駐の表（TBL-041〜055。TBL-048・049 は作らない）を足す。v1.6 で、TBL-056〜059（外に出た通信の台帳・規則の版・監査ログの毎日の先頭・モデルの能力と単価）を足した。v1.7 で、家の保管庫の索引・家計簿・Home Assistant の機器の写し・チャットの添付（TBL-060〜063）を足した。
@@ -8,6 +8,9 @@
 
 ## 成長機構（v1.8）
 [TBL-064〜068：観測・プログラム版・検証・run・hole](learning.md)を追加し、TBL-035へlearning設定を加える。自然言語のskill_proposalsやagent_skills.origin=learnedは復活させない。
+
+## 組織向け（v1.9）
+[TBL-069〜077：メンバー・セッション・承認の経路と段・監査の送り待ち・保管期間・費用の上限・店舗・招待](org.md)。`organization` のときだけ作る。`household` の表は変えない（DB の形を同じにするかは未決）。
 
 ## 🧭 判断してほしいこと
 | # | 種類 | 論点 | 選択肢 | おすすめ（理由） | 決まらないと止まるもの |

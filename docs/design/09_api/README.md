@@ -1,5 +1,5 @@
 # 09. API設計
-- プロジェクト：Agent-Team-Open ／ 版数：v1.8（2026-10-26） ／ インプット：[04_functional_spec](../04_functional_spec/README.md)、[06_ux_design](../06_ux_design.md)、`apps/worker/src/routes`
+- プロジェクト：Agent-Team-Open ／ 版数：v1.9（2026-11-17） ／ インプット：[04_functional_spec](../04_functional_spec/README.md)、[06_ux_design](../06_ux_design.md)、`apps/worker/src/routes`
 
 > **3行で**
 > 1. 画面向けの API は `/api/v1`（:8080・tailnet だけ）。依頼の API（API-072〜077・084）はやめ、チャット・タスク・きっかけ・記憶・VM・通知の API を足した。詳細は [resident.md](resident.md)（新しい API）と [vm.md](vm.md)（引き継ぐ API）。v1.6 で、外に出た通信・判定の規則・再実行・監査ログの検査・モデルの API（API-148〜152）を足した。v1.7 で、保管庫・家計簿・Home Assistant・チャットの添付・初回設定（API-153〜157）を足した。
@@ -8,6 +8,9 @@
 
 ## 成長機構（v1.8）
 [API-158〜162：学習一覧・詳細・停止・実行詳細・設定](learning.md)。API-122のtask詳細にlearningRunIdを追加する。共通エラー定義に[LEARNING_*と冪等競合](learning.md#エラーコード)を含む。
+
+## 組織向け（v1.9）
+[API-163〜174：ログイン・メンバー・承認の経路と段・監査の出力・保管期間・費用・秘密の読み出し元・店舗・招待・推論の接続先](org.md)。`household` ではすべて 404。
 
 ## 🧭 判断してほしいこと
 なし
